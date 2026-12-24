@@ -58,6 +58,48 @@ local function updateItemScale(pickup, isNearby)
     return itemScales[key]
 end
 
+-- Isaac.WorldToScreen ignores the horizontal flip of the mirror world
+local function worldToScreen(position)
+    local screenPos = Isaac.WorldToScreen(position)
+    if game:GetRoom():IsMirrorWorld() then
+        return Vector(Isaac.GetScreenWidth() - screenPos.X, screenPos.Y)
+    end
+    return screenPos
+end
+
+-- Closest group of every player within the detection radius: { [groupNumber] = true }
+local function findNearbyGroups(connectedGroups, detectionRadius)
+    local nearbyGroups = {}
+    
+    for i = 0, game:GetNumPlayers() - 1 do
+        local player = Isaac.GetPlayer(i)
+        if player and not player:IsCoopGhost() then
+            local closestGroup = nil
+            local closestDistance = math.huge
+            
+            for groupNumber, items in pairs(connectedGroups) do
+                if items and #items >= 2 then
+                    for _, pickup in ipairs(items) do
+                        if pickup and pickup:Exists() and not pickup:IsDead() and not pickup:IsShopItem() then
+                            local distance = player.Position:Distance(pickup.Position)
+                            if distance <= detectionRadius and distance < closestDistance then
+                                closestDistance = distance
+                                closestGroup = groupNumber
+                            end
+                        end
+                    end
+                end
+            end
+            
+            if closestGroup then
+                nearbyGroups[closestGroup] = true
+            end
+        end
+    end
+    
+    return nearbyGroups
+end
+
 -- Safe Name field extraction function
 local function getName(val)
     if type(val) == "table" and val.Name then
@@ -74,7 +116,7 @@ local function RenderNumber(number, position, mod, pickup, forceScreenPos)
     if not number or (not position and not forceScreenPos) or not mod then return end
     
     local success, err = pcall(function()
-        local screenPos = forceScreenPos or Isaac.WorldToScreen(position)
+        local screenPos = forceScreenPos or worldToScreen(position)
         local numberText = tostring(number)
         
         local offsetX = mod.Config["numberOffsetX"] + BASE_OFFSET_X
@@ -324,31 +366,17 @@ local function RenderScreenDebugInfo(mod)
             end
         end
         
-        local actualClosestGroup = nil
-        local player = Isaac.GetPlayer(0)
-        local playerPos = player and player.Position or nil
-        
-        if playerPos then
-            local closestDistance = math.huge
-            for groupNumber, items in pairs(connectedGroups) do
-                if items and #items >= 2 then
-                    for _, pickup in ipairs(items) do
-                        if pickup and pickup:Exists() and not pickup:IsDead() and not pickup:IsShopItem() then
-                            local distance = playerPos:Distance(pickup.Position)
-                            if distance <= mod.Config["detectionRadius"] and distance < closestDistance then
-                                closestDistance = distance
-                                actualClosestGroup = groupNumber
-                            end
-                        end
-                    end
-                end
-            end
+        local highlightedGroups = {}
+        for groupNumber in pairs(findNearbyGroups(connectedGroups, mod.Config["detectionRadius"])) do
+            table.insert(highlightedGroups, groupNumber)
         end
+        table.sort(highlightedGroups)
+        local highlightedText = #highlightedGroups > 0 and table.concat(highlightedGroups, ", ") or "None"
         
         Isaac.RenderText("Scaled Items: " .. scaledItemCount, debugX, yPos, 100, 255, 255, 255)
         yPos = yPos + lineHeight
         
-        Isaac.RenderText("Highlighted Group: " .. (actualClosestGroup or "None"), debugX, yPos, 255, 255, 100, 255)
+        Isaac.RenderText("Highlighted Group: " .. highlightedText, debugX, yPos, 255, 255, 100, 255)
         yPos = yPos + lineHeight
         
         local maxScaleCount = 0
@@ -473,8 +501,6 @@ function CIV.Render:RenderConnectedItems(mod)
     renderCallCount = renderCallCount + 1
     
     local connectedGroups = CIV.Connection:GetConnectedGroups()
-    local player = Isaac.GetPlayer(0)
-    local playerPos = player and player.Position or nil
     
     -- Register all connected items and reset scales
     local totalRegistered = 0
@@ -493,36 +519,18 @@ function CIV.Render:RenderConnectedItems(mod)
         end
     end
     
-    -- Find closest group (needed for both highlighting and showNearbyOnly)
-    local closestGroup = nil
-    local closestDistance = math.huge
+    -- Find each player's closest group (needed for both highlighting and showNearbyOnly)
+    local nearbyGroups = findNearbyGroups(connectedGroups, mod.Config["detectionRadius"])
     local highlightedCount = 0
     
-    if playerPos then
-        for groupNumber, items in pairs(connectedGroups) do
-            if items and #items >= 2 then
-                for _, pickup in ipairs(items) do
-                    if pickup and pickup:Exists() and not pickup:IsDead() and not pickup:IsShopItem() then
-                        local distance = playerPos:Distance(pickup.Position)
-                        if distance <= mod.Config["detectionRadius"] and distance < closestDistance then
-                            closestDistance = distance
-                            closestGroup = groupNumber
-                        end
-                    end
-                end
-            end
-        end
-        
-        -- Apply highlighting only if highlighting is enabled
-        if mod.Config["highlighting"] and closestGroup then
-            local selectedItems = connectedGroups[closestGroup]
-            if selectedItems then
-                for _, pickup in ipairs(selectedItems) do
-                    if pickup and pickup:Exists() and not pickup:IsDead() and not pickup:IsShopItem() then
-                        local key = getItemKey(pickup)
-                        itemScales[key] = MAX_SCALE
-                        highlightedCount = highlightedCount + 1
-                    end
+    -- Apply highlighting only if highlighting is enabled
+    if mod.Config["highlighting"] then
+        for groupNumber in pairs(nearbyGroups) do
+            for _, pickup in ipairs(connectedGroups[groupNumber]) do
+                if pickup and pickup:Exists() and not pickup:IsDead() and not pickup:IsShopItem() then
+                    local key = getItemKey(pickup)
+                    itemScales[key] = MAX_SCALE
+                    highlightedCount = highlightedCount + 1
                 end
             end
         end
@@ -551,27 +559,12 @@ function CIV.Render:RenderConnectedItems(mod)
         Isaac.DebugString("CIV: Scale distribution - MIN: " .. scaleDistribution.min .. ", MAX: " .. scaleDistribution.max .. ", OTHER: " .. scaleDistribution.other)
     end
     
-    -- Render items
-    if mod.Config["showNearbyOnly"] then
-        -- Show only closest group
-        if closestGroup then
-            local groupItems = connectedGroups[closestGroup]
-            if groupItems then
-                for _, pickup in ipairs(groupItems) do
-                    if pickup and pickup:Exists() and not pickup:IsDead() and not pickup:IsShopItem() then
-                        RenderNumber(closestGroup, pickup.Position, mod, pickup)
-                    end
-                end
-            end
-        end
-    else
-        -- Show all groups with highlighting
-        for groupNumber, items in pairs(connectedGroups) do
-            if items and #items >= 2 then
-                for _, pickup in ipairs(items) do
-                    if pickup and pickup:Exists() and not pickup:IsDead() and not pickup:IsShopItem() then
-                        RenderNumber(groupNumber, pickup.Position, mod, pickup)
-                    end
+    -- Render items (only the closest groups when showNearbyOnly is on)
+    for groupNumber, items in pairs(connectedGroups) do
+        if items and #items >= 2 and (nearbyGroups[groupNumber] or not mod.Config["showNearbyOnly"]) then
+            for _, pickup in ipairs(items) do
+                if pickup and pickup:Exists() and not pickup:IsDead() and not pickup:IsShopItem() then
+                    RenderNumber(groupNumber, pickup.Position, mod, pickup)
                 end
             end
         end
