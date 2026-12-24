@@ -11,8 +11,6 @@ local renderCallCount = 0
 -- Rendering Offsets
 local BASE_OFFSET_X = 10
 local BASE_OFFSET_Y = -17
-local ARROW_BASE_OFFSET_X = 8
-local ARROW_BASE_OFFSET_Y = -40
 
 -- Scale Animation System
 local itemScales = {}
@@ -24,7 +22,6 @@ local MIN_SCALE = 1.0
 
 -- MCM Preview sprite (persistent for proper loading)
 local mcmItemSprite = nil
-local mcmPedestalSprite = nil
 
 -- ============================
 -- Utility Functions
@@ -142,91 +139,25 @@ local function RenderNumber(number, position, mod, pickup, forceScreenPos)
     end
 end
 
-local function RenderArrowPointer(groupNumber, position, mod, itemIndex, totalItems, pickup, forceScreenPos)
-    if not groupNumber or (not position and not forceScreenPos) then return end
-    
-    local success, err = pcall(function()
-        local screenPos = forceScreenPos or Isaac.WorldToScreen(position)
-        
-        local arrowOffsetX = mod.Config["arrowOffsetX"] + ARROW_BASE_OFFSET_X
-        local arrowOffsetY = mod.Config["arrowOffsetY"] + ARROW_BASE_OFFSET_Y
-        local arrowX = screenPos.X + arrowOffsetX
-        local arrowY = screenPos.Y + arrowOffsetY
-        local arrowChar = "↙"
-        
-        -- Scale calculation
-        local scale = MIN_SCALE
-        local key = "no_pickup"
-        if pickup then
-            key = getItemKey(pickup)
-            local foundScale = itemScales[key]
-            if foundScale then
-                scale = foundScale
-            end
-            
-            if mod.Config["showDebug"] and renderCallCount % 60 == 0 and scale > MIN_SCALE then
-                Isaac.DebugString("CIV RenderArrow: key=" .. key .. ", scale=" .. string.format("%.2f", scale) .. ", group=" .. groupNumber)
-            end
-        end
-        
-        local scaleX = scale * 0.8
-        local scaleY = scale * 0.8
-        
-        -- Glow effect for highlighted items
-        if scale > MIN_SCALE then
-            local glowIntensity = (scale - MIN_SCALE) / (MAX_SCALE - MIN_SCALE)
-            local glowAlpha = glowIntensity * 0.4
-            
-            Isaac.RenderScaledText(arrowChar, 
-                                 arrowX, arrowY, 
-                                 scaleX + 0.2, scaleY + 0.2, 
-                                 1.0, 1.0, 1.0, glowAlpha)
-        end
-        
-        -- Main arrow
-        Isaac.RenderScaledText(arrowChar, 
-                             arrowX, arrowY, 
-                             scaleX, scaleY, 
-                             1.0, 1.0, 1.0, 1.0)
-    end)
-    
-    if not success and mod.Config and mod.Config["showDebug"] then
-        Isaac.RenderText("Arrow render error: " .. tostring(err), 10, 420, 255, 0, 0, 255)
-    end
-end
-
 -- ============================
 -- MCM Preview Rendering
 -- ============================
 
-function CIV.Render:RenderMCMPreview(mod, previewMode)
+function CIV.Render:RenderMCMPreview(mod)
     if not ModConfigMenu then return end
     if not mod.Config["enabled"] then return end
     if not ModConfigMenu.IsVisible then return end
 
-    -- previewMode: 1(Number), 2(Arrow)
-
-    -- Initialize sprites if not already done
+    -- Initialize sprite if not already done
     if not mcmItemSprite then
         mcmItemSprite = Sprite()
         mcmItemSprite:Load("gfx/005.100_collectible.anm2", true)
-
-        mcmPedestalSprite = Sprite()
-        mcmPedestalSprite:Load("gfx/005.100_collectible.anm2", true)
-        mcmPedestalSprite:ReplaceSpritesheet(1, "gfx/items/collectibles/collectibles_098_thenegative.png")
-        mcmPedestalSprite:LoadGraphics()
-        mcmPedestalSprite:SetFrame("Idle", 0)
     end
 
     local previewX = Isaac.GetScreenWidth() * 0.6
     local previewY = Isaac.GetScreenHeight() * 0.65
 
     Isaac.RenderText("Preview:", previewX - 25, previewY - 50, 255, 255, 255, 255)
-
-    local pedestalPos = Vector(previewX, previewY + 20)
-    mcmPedestalSprite.Color = Color(0.3, 0.3, 0.3, 1)
-    mcmPedestalSprite.Scale = Vector(0.8, 0.8)
-    mcmPedestalSprite:Render(pedestalPos, Vector(0,0), Vector(0,0))
 
     local itemConfig = Isaac.GetItemConfig():GetCollectible(12)
     if itemConfig and itemConfig.GfxFileName ~= "" then
@@ -237,56 +168,31 @@ function CIV.Render:RenderMCMPreview(mod, previewMode)
         local itemPos = Vector(previewX, previewY)
         mcmItemSprite:Render(itemPos, Vector(0,0), Vector(0,0))
 
-        local currentOffsetX, currentOffsetY
+        local numberText = "1"
+        local offsetX = mod.Config["numberOffsetX"] + BASE_OFFSET_X
+        local offsetY = mod.Config["numberOffsetY"] + BASE_OFFSET_Y
+        local screenX = previewX + offsetX - (#numberText - 1) * 2
+        local screenY = previewY + offsetY
 
-        if previewMode == 1 then
-            local numberText = "1"
-            local offsetX = mod.Config["numberOffsetX"] + BASE_OFFSET_X
-            local offsetY = mod.Config["numberOffsetY"] + BASE_OFFSET_Y
-            local finalOffsetX = offsetX - (#numberText - 1) * 2
-            local finalOffsetY = offsetY
-
-            currentOffsetX = mod.Config["numberOffsetX"]
-            currentOffsetY = mod.Config["numberOffsetY"]
-
-            local screenX = previewX + finalOffsetX
-            local screenY = previewY + finalOffsetY
-
-            for dx = -1, 1 do
-                for dy = -1, 1 do
-                    if dx ~= 0 or dy ~= 0 then
-                        Isaac.RenderScaledText(numberText, 
-                                             screenX + dx, 
-                                             screenY + dy,
-                                             0.8 * 0.98, 0.8 * 0.98,
-                                             0.0, 0.0, 0.0, 0.7)
-                    end
+        for dx = -1, 1 do
+            for dy = -1, 1 do
+                if dx ~= 0 or dy ~= 0 then
+                    Isaac.RenderScaledText(numberText, 
+                                         screenX + dx, 
+                                         screenY + dy,
+                                         0.8 * 0.98, 0.8 * 0.98,
+                                         0.0, 0.0, 0.0, 0.7)
                 end
             end
-
-            Isaac.RenderScaledText(numberText, 
-                                 screenX, 
-                                 screenY,
-                                 0.8, 0.8,
-                                 1.0, 1.0, 1.0, 1.0)
-
-        elseif previewMode == 2 then
-            local arrowOffsetX = mod.Config["arrowOffsetX"] + ARROW_BASE_OFFSET_X
-            local arrowOffsetY = mod.Config["arrowOffsetY"] + ARROW_BASE_OFFSET_Y
-            local arrowX = previewX + arrowOffsetX
-            local arrowY = previewY + arrowOffsetY
-            local arrowChar = "↙"
-
-            currentOffsetX = mod.Config["arrowOffsetX"]
-            currentOffsetY = mod.Config["arrowOffsetY"]
-
-            Isaac.RenderScaledText(arrowChar, 
-                                 arrowX, arrowY, 
-                                 0.8, 0.8, 
-                                 1.0, 1.0, 1.0, 1.0)
         end
 
-        local offsetText = string.format("X: %d, Y: %d", currentOffsetX, currentOffsetY)
+        Isaac.RenderScaledText(numberText, 
+                             screenX, 
+                             screenY,
+                             0.8, 0.8,
+                             1.0, 1.0, 1.0, 1.0)
+
+        local offsetText = string.format("X: %d, Y: %d", mod.Config["numberOffsetX"], mod.Config["numberOffsetY"])
         Isaac.RenderText(offsetText, previewX - 30, previewY, 200, 200, 200, 255)
     end
 end
@@ -479,15 +385,6 @@ local function RenderScreenDebugInfo(mod)
         Isaac.RenderText("=== Config Values ===", debugX, yPos, 255, 255, 0, 255)
         yPos = yPos + lineHeight
         
-        local displayModeText = "Unknown"
-        if mod.Config["displayMode"] == 1 then
-            displayModeText = "Numbers Only"
-        elseif mod.Config["displayMode"] == 2 then
-            displayModeText = "Arrows Only"
-        end
-        Isaac.RenderText("Display Mode: " .. displayModeText .. " (" .. mod.Config["displayMode"] .. ")", debugX, yPos, 200, 200, 200, 255)
-        yPos = yPos + lineHeight
-
         Isaac.RenderText("Show Nearby Only: " .. tostring(mod.Config["showNearbyOnly"]), debugX, yPos, 200, 200, 200, 255)
         yPos = yPos + lineHeight
 
@@ -500,9 +397,6 @@ local function RenderScreenDebugInfo(mod)
         Isaac.RenderText("Number Offset: " .. mod.Config["numberOffsetX"] .. ", " .. mod.Config["numberOffsetY"], debugX, yPos, 200, 200, 200, 255)
         yPos = yPos + lineHeight
 
-        Isaac.RenderText("Arrow Offset: " .. mod.Config["arrowOffsetX"] .. ", " .. mod.Config["arrowOffsetY"], debugX, yPos, 200, 200, 200, 255)
-        yPos = yPos + lineHeight
-        
         Isaac.RenderText("Debug Offset: " .. mod.Config["debugOffsetX"] .. ", " .. mod.Config["debugOffsetY"], debugX, yPos, 200, 200, 200, 255)
         yPos = yPos + lineHeight
         
@@ -565,9 +459,8 @@ function CIV.Render:RenderConnectedItems(mod)
         local civCategoryNameStr = tostring(civCategoryName)
         local subNameStr = tostring(subName)
 
-        if catNameStr == civCategoryNameStr and (subNameStr == "Number" or subNameStr == "Arrow") then
-            local previewMode = subNameStr == "Number" and 1 or 2
-            CIV.Render:RenderMCMPreview(mod, previewMode)
+        if catNameStr == civCategoryNameStr and subNameStr == "Number" then
+            CIV.Render:RenderMCMPreview(mod)
             return
         end
         return
@@ -580,7 +473,6 @@ function CIV.Render:RenderConnectedItems(mod)
     renderCallCount = renderCallCount + 1
     
     local connectedGroups = CIV.Connection:GetConnectedGroups()
-    local displayMode = mod.Config["displayMode"]
     local player = Isaac.GetPlayer(0)
     local playerPos = player and player.Position or nil
     
@@ -667,11 +559,7 @@ function CIV.Render:RenderConnectedItems(mod)
             if groupItems then
                 for _, pickup in ipairs(groupItems) do
                     if pickup and pickup:Exists() and not pickup:IsDead() and not pickup:IsShopItem() then
-                        if displayMode == 1 then
-                            RenderNumber(closestGroup, pickup.Position, mod, pickup)
-                        elseif displayMode == 2 then
-                            RenderArrowPointer(closestGroup, pickup.Position, mod, 0, #groupItems, pickup)
-                        end
+                        RenderNumber(closestGroup, pickup.Position, mod, pickup)
                     end
                 end
             end
@@ -680,15 +568,9 @@ function CIV.Render:RenderConnectedItems(mod)
         -- Show all groups with highlighting
         for groupNumber, items in pairs(connectedGroups) do
             if items and #items >= 2 then
-                local totalItems = #items
-                
-                for itemIndex, pickup in ipairs(items) do
+                for _, pickup in ipairs(items) do
                     if pickup and pickup:Exists() and not pickup:IsDead() and not pickup:IsShopItem() then
-                        if displayMode == 1 then
-                            RenderNumber(groupNumber, pickup.Position, mod, pickup)
-                        elseif displayMode == 2 then
-                            RenderArrowPointer(groupNumber, pickup.Position, mod, itemIndex - 1, totalItems, pickup)
-                        end
+                        RenderNumber(groupNumber, pickup.Position, mod, pickup)
                     end
                 end
             end

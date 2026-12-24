@@ -16,7 +16,6 @@ CIV.VERSION = VERSION
 local DefaultConfig = {
     -- general
     ["enabled"] = true,
-    ["displayMode"] = 1,           -- 1=number, 2=arrow
     ["showNearbyOnly"] = true,     -- show nearby only
     ["highlighting"] = false,       -- enable highlighting (scaling effect)
     ["detectionRadius"] = 100,     -- detection radius (pixels)
@@ -24,10 +23,6 @@ local DefaultConfig = {
     -- number display settings
     ["numberOffsetY"] = 0,
     ["numberOffsetX"] = 0,
-    
-    -- arrow display settings
-    ["arrowOffsetX"] = 0,          -- arrow X offset 
-    ["arrowOffsetY"] = 0,          -- arrow Y offset 
     
     -- debug
     ["showDebug"] = false,

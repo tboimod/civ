@@ -3,20 +3,14 @@
     <name>Connected Items Visualizer(CIV)</name>
     <directory>connected items visualizer</directory>
     <id>3511669947</id>
-    <description>연결된 아이템들을 같은 숫자, 화살표로 표시해주는 모드입니다. More Options 같은 아이템들의 연결 관계를 시각적으로 확인할 수 있습니다.
+    <description>연결된 아이템들을 같은 숫자로 표시해주는 모드입니다. More Options 같은 아이템들의 연결 관계를 시각적으로 확인할 수 있습니다.
 
 Mod Config Menu 호환
-
-추후 구현 사항
-- Color Pedestal 구현
 
 
 A mod that displays connected items with the same number. You can visually check the connection relationships of items like More Options.
 
-Compatible with mod config menu.
-
-ToDo
-- Color Pedestal</description>
+Compatible with mod config menu.</description>
     <version>1.6</version>
     <visibility>Public</visibility>
     <tag id="Lua"/>

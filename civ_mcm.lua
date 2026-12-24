@@ -24,25 +24,6 @@ function CIV.MCM:Setup(mod)
     })
     
     ModConfigMenu.AddSetting(categoryName, "General", {
-        Type = ModConfigMenu.OptionType.NUMBER,
-        CurrentSetting = function() return mod.Config["displayMode"] end,
-        Minimum = 1,
-        Maximum = 2,
-        Display = function() 
-            local mode = mod.Config["displayMode"]
-            if mode == 1 then
-                return "Display Mode: Numbers"
-            elseif mode == 2 then
-                return "Display Mode: Arrows"
-            else
-                return "Display Mode: Unknown"
-            end
-        end,
-        OnChange = function(n) mod.Config["displayMode"] = n end,
-        Info = {"Choose how to display connected items.", "1 = Numbers only", "2 = Arrow pointers only"}
-    })
-    
-    ModConfigMenu.AddSetting(categoryName, "General", {
         Type = ModConfigMenu.OptionType.BOOLEAN,
         CurrentSetting = function() return mod.Config["showNearbyOnly"] end,
         Display = function() return "Show Nearby Only: " .. (mod.Config["showNearbyOnly"] and "ON" or "OFF") end,
@@ -105,34 +86,6 @@ function CIV.MCM:Setup(mod)
         OnChange = function(n) mod.Config["numberOffsetY"] = n end,
         Info = {"Vertical position for number display.", "Negative = up, Positive = down"}
     })
-    
-    -- Arrow Pointer Settings
-    ModConfigMenu.AddSpace(categoryName, "Arrow")
-    ModConfigMenu.AddText(categoryName, "Arrow", "--- Arrow Settings ---")
-    ModConfigMenu.AddSetting(categoryName, "Arrow", {
-        Type = ModConfigMenu.OptionType.NUMBER,
-        CurrentSetting = function() return mod.Config["arrowOffsetX"] end,
-        Minimum = -50,
-        Maximum = 50,
-        Display = function() return "Arrow X Offset: " .. mod.Config["arrowOffsetX"] end,
-        OnChange = function(n) mod.Config["arrowOffsetX"] = n end,
-        Info = {"Horizontal position for arrows.", "Negative = left, Positive = right"}
-    })
-    
-    ModConfigMenu.AddSetting(categoryName, "Arrow", {
-        Type = ModConfigMenu.OptionType.NUMBER,
-        CurrentSetting = function() return mod.Config["arrowOffsetY"] end,
-        Minimum = -50,
-        Maximum = 50,
-        Display = function() return "Arrow Y Offset: " .. mod.Config["arrowOffsetY"] end,
-        OnChange = function(n) mod.Config["arrowOffsetY"] = n end,
-        Info = {"Vertical position for arrows.", "Negative = up, Positive = down"}
-    })
-    
-    -- PedestalColor Settings (future extension)
-    ModConfigMenu.AddSpace(categoryName, "Pedestal")
-    ModConfigMenu.AddText(categoryName, "Pedestal", "--- Pedestal Settings ---")
-    ModConfigMenu.AddText(categoryName, "Pedestal", "Pedestal options coming soon!")
     
     -- Debug Settings
     ModConfigMenu.AddSpace(categoryName, "Debug")
